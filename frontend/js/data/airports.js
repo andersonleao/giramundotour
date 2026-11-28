@@ -16,6 +16,7 @@ const AIRPORTS = [
     { code: 'POA', name: 'Aeroporto Internacional Salgado Filho', city: 'Porto Alegre', country: 'Brasil', countryCode: 'BR' },
     { code: 'CWB', name: 'Aeroporto Internacional Afonso Pena', city: 'Curitiba', country: 'Brasil', countryCode: 'BR' },
     { code: 'FLN', name: 'Aeroporto Internacional Hercílio Luz', city: 'Florianópolis', country: 'Brasil', countryCode: 'BR' },
+    { code: 'NVT', name: 'Aeroporto Internacional Ministro Victor Konder', city: 'Navegantes', country: 'Brasil', countryCode: 'BR' },
     { code: 'VCP', name: 'Aeroporto Internacional de Viracopos', city: 'Campinas', country: 'Brasil', countryCode: 'BR', metro: 'São Paulo' },
     { code: 'NAT', name: 'Aeroporto Internacional de Natal', city: 'Natal', country: 'Brasil', countryCode: 'BR' },
     { code: 'BEL', name: 'Aeroporto Internacional de Belém', city: 'Belém', country: 'Brasil', countryCode: 'BR' },
