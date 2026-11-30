@@ -1220,7 +1220,6 @@ const ReportModule = {
         const rowH = 9;
         const limiteY = pageHeight - 16;
         let y = desenharCabecalho();
-        let somaTotal = 0;
 
         cotacoes.forEach((c, i) => {
             const voos = (Array.isArray(c.voos) ? c.voos : []);
@@ -1244,7 +1243,6 @@ const ReportModule = {
             doc.rect(margin, y, larguraTabela, grupoH, 'F');
 
             const total = totalDaCotacao(c);
-            somaTotal += total;
             const tarifa = c.tarifa || {};
 
             linhas.forEach((v, li) => {
@@ -1334,19 +1332,7 @@ const ReportModule = {
             y += grupoH;
         });
 
-        // Linha de total geral (soma das opções), só com mais de uma
-        if (cotacoes.length > 1) {
-            if (y + 11 > limiteY) { desenharRodape(); doc.addPage(); y = desenharCabecalho(); }
-            y += 2;
-            doc.setFillColor(...primaryColor);
-            doc.rect(margin, y, larguraTabela, 9, 'F');
-            doc.setTextColor(255, 255, 255);
-            doc.setFontSize(9);
-            doc.setFont('helvetica', 'bold');
-            doc.text(`VALOR TOTAL (${cotacoes.length} opções)`, margin + 3, y + 6);
-            doc.text(Formatter.currency(somaTotal), pageWidth - margin - 1.8, y + 6, { align: 'right' });
-            y += 9;
-        }
+        // Sem linha de total geral: as opções são alternativas, a soma não faz sentido
 
         // ── Forma de pagamento (uma vez só, para todas as opções) ──
         // Cartão: uma condição por modalidade (sem repetir); PIX aparece uma vez só
@@ -1428,7 +1414,7 @@ const ReportModule = {
 
     /**
      * Página final do PDF único: uma linha por opção com o total de cada uma
-     * e o VALOR TOTAL (soma) em destaque.
+     * (sem soma: as opções são alternativas).
      */
     _resumoCotacoesPDF(doc, cotacoes, totais) {
         const pageWidth = doc.internal.pageSize.getWidth();
@@ -1515,18 +1501,7 @@ const ReportModule = {
             y += rowH;
         });
 
-        // VALOR TOTAL (soma das opções)
-        y += 6;
-        const soma = totais.reduce((s, v) => s + v, 0);
-        doc.setFillColor(...primaryColor);
-        doc.roundedRect(margin, y, contentWidth, 16, 3, 3, 'F');
-        doc.setTextColor(255, 255, 255);
-        doc.setFontSize(12);
-        doc.setFont('helvetica', 'bold');
-        doc.text(`VALOR TOTAL (${cotacoes.length} opções)`, margin + 6, y + 10.5);
-        doc.setFontSize(15);
-        doc.text(Formatter.currency(soma), pageWidth - margin - 6, y + 11, { align: 'right' });
-
+        // Sem VALOR TOTAL (soma): as opções são alternativas, cada uma com seu total na linha
         rodape();
     },
 
