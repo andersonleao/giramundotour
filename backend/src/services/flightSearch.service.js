@@ -1152,9 +1152,10 @@ class FlightSearchService {
                 if (!Array.isArray(lista)) continue;
                 for (const v of lista) {
                     const cia = String(v?.companhia?.codigo || '').toUpperCase();
-                    // Inclui escalas na chave: voo direto e conexão no mesmo horário/cia são produtos distintos
+                    // Inclui escalas e horário de chegada na chave: voo direto x conexão, e conexões
+                    // diferentes a partir do mesmo 1º voo (chegando 11:00 ou 19:05), são produtos distintos
                     const escalasV = v.escalas ?? 0;
-                    const chave = `${v.origem?.codigo}-${v.destino?.codigo}-${v.partida?.horario}-${cia}-${escalasV}`;
+                    const chave = `${v.origem?.codigo}-${v.destino?.codigo}-${v.partida?.horario}-${cia}-${escalasV}-${v.chegada?.horario || ''}`;
                     const existing = seen.get(chave);
                     if (!existing) { seen.set(chave, v); continue; }
                     const [fica, sai] = prioFonte(v.fonte) < prioFonte(existing.fonte) ? [v, existing] : [existing, v];

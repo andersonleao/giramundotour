@@ -237,6 +237,13 @@ class SerpApiFlightsService {
             // Mais barato primeiro: na deduplicação por voo de saída fica a melhor tarifa
             .sort((a, b) => (a.price - b.price) || (a.flights.length - b.flights.length));
 
+        // Mesmo 1º voo pode ter várias conexões (ex.: AD 4335 REC 03:25 → VCP e
+        // dali para NVT às 07:20, 11:00 ou 19:05) — cada uma é um produto distinto.
+        // A mais barata de cada 1º voo sempre entra; as demais só até 20h de viagem
+        // (evita dezenas de pernoites de 25h+ que o show_hidden traz).
+        const MAX_DUR_ALTERNATIVA = 20 * 60;
+        const primeirosVoos = new Set();
+
         const voos = [];
         const seen = new Set();
 
@@ -274,10 +281,13 @@ class SerpApiFlightsService {
                 const duracaoMin = itin.total_duration || segSaida.duration || 0;
                 const escalas = segs.length - 1;
 
-                // Deduplicar por número+horário+rota
-                const chave = `${numero}@${partidaHora}@${origemCode}@${destinoCode}`;
+                // Deduplicar pelo itinerário inteiro (todos os voos e horários), não só pelo 1º voo
+                const chave = segs.map(s => `${(s.flight_number || '').replace(/\s+/g, '')}@${s.departure_airport?.time || ''}`).join('>');
                 if (seen.has(chave)) continue;
+                const primeiro = `${numero}@${partidaStr}`;
+                if (primeirosVoos.has(primeiro) && duracaoMin > MAX_DUR_ALTERNATIVA) continue;
                 seen.add(chave);
+                primeirosVoos.add(primeiro);
 
                 // Criar timestamp ISO sem conversão de timezone (horário local do aeroporto)
                 const toIso = (str) => str ? str.replace(' ', 'T') + ':00' : '';
