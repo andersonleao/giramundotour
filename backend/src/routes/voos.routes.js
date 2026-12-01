@@ -134,6 +134,7 @@ router.get('/aeroportos', async (req, res) => {
         { codigo: 'CWB', cidade: 'Curitiba', nome: 'Afonso Pena', uf: 'PR', pais: 'Brasil' },
         { codigo: 'FLN', cidade: 'Florianópolis', nome: 'Hercílio Luz', uf: 'SC', pais: 'Brasil' },
         { codigo: 'NVT', cidade: 'Navegantes', nome: 'Ministro Victor Konder', uf: 'SC', pais: 'Brasil' },
+        { codigo: 'IMP', cidade: 'Imperatriz', nome: 'Prefeito Renato Moreira', uf: 'MA', pais: 'Brasil' },
         { codigo: 'MAO', cidade: 'Manaus', nome: 'Eduardo Gomes', uf: 'AM', pais: 'Brasil' },
         { codigo: 'BEL', cidade: 'Belém', nome: 'Val de Cans', uf: 'PA', pais: 'Brasil' },
         { codigo: 'NAT', cidade: 'Natal', nome: 'Gov. Aluízio Alves', uf: 'RN', pais: 'Brasil' },
