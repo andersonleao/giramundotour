@@ -6,7 +6,7 @@ const CONFIG = {
         nome: 'GiraMundoTour',
         slogan: 'Sua viagem começa aqui',
         cnpj: '50.377.582/0001-06',
-        endereco: 'Av. Paulista, 1000 - São Paulo, SP',
+        endereco: 'Rua Tenente João Cícero, 842, Apt 205 - Boa Viagem, Recife - PE, CEP 51020-190 - Brasil',
         telefone: '(81) 98591-9955',
         telefone2: '(81) 99934-2731',
         email: 'giramundotourag@gmail.com',

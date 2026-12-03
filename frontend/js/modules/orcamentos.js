@@ -687,8 +687,6 @@ const OrcamentosModule = {
                 ${this._campo('avisoTitulo', 'Aviso — título', { col: 'col-12' })}
                 ${this._campo('avisoTexto', 'Aviso — texto', { tipo: 'textarea', col: 'col-12', rows: 3, ajuda: '{data} = data da cotação. Deixe o título e o texto vazios para não exibir o aviso.' })}
                 ${this._campo('encerramento', 'Encerramento', { col: 'col-12' })}
-                ${this._campo('assinaturaNome', 'Assinatura — nome', { col: 'col-md-5' })}
-                ${this._campo('assinaturaLinhas', 'Assinatura — linhas abaixo do nome', { tipo: 'textarea', col: 'col-md-7', rows: 2 })}
             </div>`;
     },
 
@@ -1536,8 +1534,8 @@ const OrcamentosModule = {
         }
         fonte(7.5, false, C.cinza);
         const lnCnpj = [emp.cnpj && `CNPJ: ${emp.cnpj}`, emp.inscricaoMunicipal && `Inscrição Municipal: ${emp.inscricaoMunicipal}`].filter(Boolean).join(' | ');
-        const lnEnd  = [emp.endereco, emp.telefone && `Fone: ${emp.telefone}`].filter(Boolean).join(' | ');
-        const lnCont = [emp.email, emp.instagram, emp.site].filter(Boolean).join(' • ');
+        const lnEnd  = emp.endereco || '';
+        const lnCont = [emp.telefone && `Fone: ${emp.telefone}`, emp.email, emp.instagram, emp.site].filter(Boolean).join(' • ');
         [lnCnpj, lnEnd, lnCont].filter(Boolean).forEach((l, k) => doc.text(T(l), MG, y + 18 + k * 3.6, { baseline: 'top' }));
         if (logo) {
             const cx = PW - MG - 16, cy = y + 13;
@@ -1734,13 +1732,8 @@ const OrcamentosModule = {
             y += h + 5;
         }
 
-        // ── Encerramento / assinatura ──
-        const assinLinhas = String(o.assinaturaLinhas || '').split('\n').filter(s => s.trim());
-        garantir(22 + assinLinhas.length * 4);
-        if (o.encerramento) paragrafo(o.encerramento, { size: 9.5, depois: 3 });
-        paragrafo('Atenciosamente,', { size: 9.5, depois: 0.5 });
-        if (o.assinaturaNome) paragrafo(o.assinaturaNome, { size: 12, bold: true, cor: C.primaria, depois: 0.3 });
-        assinLinhas.forEach(l => paragrafo(l, { size: 9.5, depois: 0 }));
+        // ── Encerramento (sem "Atenciosamente"/assinatura) ──
+        if (o.encerramento) { garantir(12); paragrafo(o.encerramento, { size: 9.5, depois: 0 }); }
 
         // ── Rodapé em todas as páginas ──
         const total = doc.getNumberOfPages();
