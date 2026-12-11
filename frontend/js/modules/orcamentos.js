@@ -254,8 +254,8 @@ const OrcamentosModule = {
             titulo: '', subtitulo: '',
             saudacao: 'Prezado(a) Senhor(a)',
             destinatario: '', introducao: '',
-            aereos: [], hoteis: [],
-            tituloHospedagem: '', estrelasMinimas: '',
+            aereos: [], hoteis: [], servicos: [],
+            tituloHospedagem: '', estrelasMinimas: '', tituloServicos: '',
             mostrarTotal: true,
             infoComplementares: this.INFO_PADRAO,
             avisoTitulo: this.AVISO_TITULO_PADRAO,
@@ -281,6 +281,7 @@ const OrcamentosModule = {
         o.aereos = (Array.isArray(o.aereos) ? o.aereos : []).map(a => ({ ...this._novoAereo(true), ...a,
             voos: Array.isArray(a.voos) ? a.voos : [], regras: Array.isArray(a.regras) ? a.regras : [] }));
         o.hoteis = (Array.isArray(o.hoteis) ? o.hoteis : []).map(h => ({ ...this._novoHotel(true), ...h, aptos: this._novosAptos(h.aptos) }));
+        o.servicos = (Array.isArray(o.servicos) ? o.servicos : []).map(s => ({ ...this._novoServico(), ...s }));
         return o;
     },
 
@@ -325,6 +326,32 @@ const OrcamentosModule = {
             titulo: '', subtitulo: '',
         };
     },
+
+    // Serviços adicionais (eventos): coffee break, almoço, auditório, audiovisual…
+    // total do item = quantidade × dias × valor unitário; soma em todas as combinações do total
+    SERVICOS_PADRAO: {
+        coffee:      { descricao: 'Coffee break',         unidade: 'pessoa',  icone: 'bi-cup-hot' },
+        almoco:      { descricao: 'Almoço',               unidade: 'pessoa',  icone: 'bi-egg-fried' },
+        auditorio:   { descricao: 'Auditório',            unidade: 'diária',  icone: 'bi-easel' },
+        audiovisual: { descricao: 'Audiovisual',          unidade: 'diária',  icone: 'bi-projector' },
+        outro:       { descricao: '',                     unidade: 'unidade', icone: 'bi-plus-square' },
+    },
+
+    _novoServico(tipo) {
+        const p = this.SERVICOS_PADRAO[tipo] || this.SERVICOS_PADRAO.outro;
+        const ant = tipo ? this._orc?.servicos?.[this._orc.servicos.length - 1] : null;
+        const pessoas = p.unidade === 'pessoa'
+            ? (this._orc?.servicos || []).find(s => s.unidade === 'pessoa')?.qtd || this._maxPax(this._orc) || 1
+            : 1;
+        return {
+            descricao: p.descricao, detalhe: '', data: ant?.data || '',
+            qtd: tipo ? pessoas : 1, unidade: p.unidade, dias: ant?.dias || 1, valorUnit: 0,
+        };
+    },
+
+    _totalServico(s) { return this._r2((+s.qtd || 0) * (+s.dias || 1) * (+s.valorUnit || 0)); },
+
+    _totalServicos(o) { return this._r2((o?.servicos || []).reduce((t, s) => t + this._totalServico(s), 0)); },
 
     // Diárias por tipo de apartamento: tabela de preços livre, sem vínculo com quartos/hóspedes
     // (o cliente escolhe o tipo de quarto que preferir)
@@ -395,8 +422,8 @@ const OrcamentosModule = {
 
     async salvar() {
         const o = this._orc;
-        if (!o.aereos.length && !o.hoteis.length) {
-            App.showToast('Adicione ao menos um bloco de aéreo ou uma opção de hotel', 'warning');
+        if (!o.aereos.length && !o.hoteis.length && !o.servicos.length) {
+            App.showToast('Adicione ao menos um bloco de aéreo, uma opção de hotel ou um serviço', 'warning');
             return;
         }
         try {
@@ -436,6 +463,7 @@ const OrcamentosModule = {
             ['geral',      'bi-person-lines-fill', 'Dados gerais'],
             ['aereo',      'bi-airplane',          `Aéreo (${o.aereos.length})`],
             ['hotel',      'bi-building',          `Hospedagem (${o.hoteis.length})`],
+            ['servicos',   'bi-cup-hot',           `Serviços / Evento (${o.servicos.length})`],
             ['fechamento', 'bi-card-checklist',    'Fechamento'],
         ];
         el.innerHTML = `
@@ -449,7 +477,9 @@ const OrcamentosModule = {
             <div data-painel="geral"      class="${this._abaAtiva === 'geral' ? '' : 'd-none'}">${this._htmlGeral()}</div>
             <div data-painel="aereo"      class="${this._abaAtiva === 'aereo' ? '' : 'd-none'}">${this._htmlAereos()}</div>
             <div data-painel="hotel"      class="${this._abaAtiva === 'hotel' ? '' : 'd-none'}">${this._htmlHoteis()}</div>
+            <div data-painel="servicos"   class="${this._abaAtiva === 'servicos' ? '' : 'd-none'}">${this._htmlServicos()}</div>
             <div data-painel="fechamento" class="${this._abaAtiva === 'fechamento' ? '' : 'd-none'}">${this._htmlFechamento()}</div>
+            <datalist id="orcDlUnidade"><option value="pessoa"><option value="diária"><option value="unidade"><option value="período"><option value="hora"><option value="pacote"></datalist>
             <datalist id="orcDlClientes">${this._clientes.map(c => `<option value="${this._esc(c.nome)}">`).join('')}</datalist>
             <datalist id="orcDlCias">${this.CIAS.map(c => `<option value="${c}">`).join('')}</datalist>
             <datalist id="orcDlCafe"><option value="Incluso"><option value="Incluso (buffet)"><option value="Não incluso"></datalist>
@@ -644,6 +674,47 @@ const OrcamentosModule = {
                     </div>
                 </div>
             </div>`;
+    },
+
+    _htmlServicos() {
+        const o = this._orc;
+        const botoes = Object.entries(this.SERVICOS_PADRAO).map(([k, p]) => `
+            <button class="btn btn-outline-primary btn-sm" onclick="OrcamentosModule.addServico('${k}')">
+                <i class="bi ${p.icone} me-1"></i>${p.descricao || 'Outro item'}</button>`).join('');
+        const linhas = o.servicos.map((s, i) => {
+            const p = `servicos.${i}`;
+            return `
+            <tr>
+                <td>${this._campo(`${p}.descricao`, '', { col: '', attrs: 'placeholder="Ex.: Coffee break"' })}
+                    ${this._campo(`${p}.detalhe`, '', { col: 'mt-1', attrs: 'placeholder="Detalhes (opcional): cardápio, capacidade, equipamentos…"' })}</td>
+                <td style="width:140px">${this._campo(`${p}.data`, '', { tipo: 'date', col: '' })}</td>
+                <td style="width:80px">${this._campo(`${p}.qtd`, '', { tipo: 'num', col: '' })}</td>
+                <td style="width:105px">${this._campo(`${p}.unidade`, '', { col: '', attrs: 'list="orcDlUnidade"' })}</td>
+                <td style="width:75px">${this._campo(`${p}.dias`, '', { tipo: 'num', col: '' })}</td>
+                <td style="width:150px">${this._campo(`${p}.valorUnit`, '', { tipo: 'moeda', col: '' })}</td>
+                <td class="text-end align-middle fw-semibold text-nowrap" id="orcSrvTot_${i}">—</td>
+                <td class="align-middle"><button class="btn btn-outline-danger btn-sm" title="Remover item"
+                    onclick="OrcamentosModule.delServico(${i})"><i class="bi bi-trash"></i></button></td>
+            </tr>`;
+        }).join('');
+        return `
+            <div class="row g-2 mb-3">
+                ${this._campoAuto('tituloServicos', 'Título da seção', { col: 'col-md-8' })}
+            </div>
+            <div class="d-flex flex-wrap gap-2 mb-3">${botoes}</div>
+            ${o.servicos.length ? `
+            <div class="table-responsive">
+                <table class="table table-sm align-top small mb-2">
+                    <thead class="table-light"><tr>
+                        <th>Item</th><th>Data</th><th>Qtd.</th><th>Unidade</th><th>Dias</th><th>Valor unitário</th><th class="text-end">Total</th><th></th>
+                    </tr></thead>
+                    <tbody>${linhas}</tbody>
+                    <tfoot><tr><th colspan="6" class="text-end">Total dos serviços</th>
+                        <th class="text-end text-primary text-nowrap" id="orcSrvTotal">—</th><th></th></tr></tfoot>
+                </table>
+            </div>
+            <div class="form-text">Total do item = quantidade × dias × valor unitário. O total dos serviços é somado ao valor total da cotação.</div>`
+            : '<div class="text-center text-muted py-4">Nenhum serviço. Use os botões acima para adicionar coffee break, almoço, auditório, audiovisual ou outro item.</div>'}`;
     },
 
     _htmlHoteis() {
@@ -1019,6 +1090,8 @@ const OrcamentosModule = {
         this._orc.hoteis.splice(i + 1, 0, h);
         this._renderEditor();
     },
+    addServico(tipo)    { this._orc.servicos.push(this._novoServico(tipo)); this._renderEditor(); },
+    delServico(i)       { this._orc.servicos.splice(i, 1); this._renderEditor(); },
     delHotel(i)         { if (confirm('Remover esta opção de hotel?')) { this._orc.hoteis.splice(i, 1); this._renderEditor(); } },
 
     // ── Edição campo a campo (sem re-render, para não perder o foco) ──
@@ -1091,6 +1164,8 @@ const OrcamentosModule = {
             setHTML(`orcHotCalc_${i}`, n && h.quartos
                 ? `Diária média por quarto: <b>${this._fmtMoeda(this._diariaMedia(h))}</b> (total ÷ ${h.quartos} quarto(s) × ${n} noite(s))` : '');
         });
+        o.servicos.forEach((s, i) => setHTML(`orcSrvTot_${i}`, this._fmtMoeda(this._totalServico(s))));
+        setHTML('orcSrvTotal', this._fmtMoeda(this._totalServicos(o)));
         // Placeholders dos campos automáticos
         document.querySelectorAll('#orcEditor [data-auto]').forEach(el => { el.placeholder = this._auto(el.dataset.path); });
 
@@ -1104,15 +1179,19 @@ const OrcamentosModule = {
     },
 
     _htmlPreviaTotal(o, combos) {
-        if (!combos.length && !o.hoteis.length) return '<span class="text-muted">Sem valores ainda.</span>';
+        if (!combos.length && !o.hoteis.length && !o.servicos.length) return '<span class="text-muted">Sem valores ainda.</span>';
         const linhas = [];
+        const sv = this._totalServicos(o);
+        const mais = o.servicos.length ? ' + serviços' : '';
         if (combos.length && o.hoteis.length) {
             o.hoteis.forEach((h, k) => combos.forEach(c =>
-                linhas.push([`${this._esc(this._tituloHotel(k))} + ${this._esc(c.rotulo)}`, c.total + (+h.valorTotal || 0)])));
+                linhas.push([`${this._esc(this._tituloHotel(k))} + ${this._esc(c.rotulo)}${mais}`, c.total + (+h.valorTotal || 0) + sv])));
         } else if (combos.length) {
-            combos.forEach(c => linhas.push([this._esc(c.rotulo), c.total]));
+            combos.forEach(c => linhas.push([this._esc(c.rotulo) + mais, c.total + sv]));
+        } else if (o.hoteis.length) {
+            o.hoteis.forEach((h, k) => linhas.push([this._esc(this._tituloHotel(k)) + mais, (+h.valorTotal || 0) + sv]));
         } else {
-            o.hoteis.forEach((h, k) => linhas.push([this._esc(this._tituloHotel(k)), +h.valorTotal || 0]));
+            linhas.push(['Serviços', sv]);
         }
         return `<div class="fw-semibold mb-1">Prévia do valor total</div>` +
             linhas.map(([l, v]) => `<div class="d-flex justify-content-between"><span>${l}</span><b>${this._fmtMoeda(v)}</b></div>`).join('');
@@ -1220,9 +1299,13 @@ const OrcamentosModule = {
     _totaisCombinados(o) {
         const combos = this._combinacoesAereo(o);
         const hoteis = o.hoteis.map(h => +h.valorTotal || 0);
-        if (combos.length && hoteis.length) return combos.flatMap(c => hoteis.map(h => this._r2(c.total + h)));
-        if (combos.length) return combos.map(c => c.total);
-        return hoteis;
+        const sv = this._totalServicos(o);
+        let base;
+        if (combos.length && hoteis.length) base = combos.flatMap(c => hoteis.map(h => c.total + h));
+        else if (combos.length) base = combos.map(c => c.total);
+        else if (hoteis.length) base = hoteis;
+        else base = o.servicos?.length ? [0] : [];
+        return base.map(v => this._r2(v + sv));
     },
 
     _cidade(cod) {
@@ -1284,14 +1367,28 @@ const OrcamentosModule = {
             case 'subtitulo':        return this._subtituloDoc(o);
             case 'introducao':       return this._introPadrao(o);
             case 'tituloHospedagem': return this._tituloHospedagem(o);
+            case 'tituloServicos':   return this._tituloServicos(o);
         }
         return '';
     },
 
     _tituloDoc(o) {
-        if (o.aereos.length && o.hoteis.length) return 'COTAÇÃO DE PASSAGEM AÉREA E HOSPEDAGEM';
-        if (o.hoteis.length) return 'COTAÇÃO DE HOSPEDAGEM';
-        return 'COTAÇÃO DE PASSAGEM AÉREA';
+        const partes = [o.aereos.length && 'PASSAGEM AÉREA', o.hoteis.length && 'HOSPEDAGEM', o.servicos?.length && 'SERVIÇOS'].filter(Boolean);
+        if (!partes.length) return 'COTAÇÃO DE PASSAGEM AÉREA';
+        if (partes.length === 1 && partes[0] === 'SERVIÇOS') return 'COTAÇÃO DE EVENTO E SERVIÇOS';
+        return 'COTAÇÃO DE ' + (partes.length > 1 ? partes.slice(0, -1).join(', ') + ' E ' + partes[partes.length - 1] : partes[0]);
+    },
+
+    _tituloServicos(o) {
+        const nomes = (o.servicos || []).map(s => (s.descricao || '').trim().toLowerCase());
+        return nomes.some(n => /audit|audio|sala|evento/.test(n)) ? 'EVENTO E SERVIÇOS ADICIONAIS' : 'SERVIÇOS ADICIONAIS';
+    },
+
+    // "coffee break, almoço e auditório"
+    _listaServicosTxt(o) {
+        const nomes = [...new Set((o.servicos || []).map(s => (s.descricao || '').trim()).filter(Boolean))]
+            .map(n => n.charAt(0).toLowerCase() + n.slice(1));
+        return nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0] || '';
     },
 
     _subtituloDoc(o) {
@@ -1332,9 +1429,15 @@ const OrcamentosModule = {
             partes.push(`hospedagem${h.local ? ` em ${h.local}` : ''}${cafe}${det ? ` (${det})` : ''}` +
                 (o.hoteis.length > 1 ? `, com ${this._porExtenso(o.hoteis.length).replace(/\(um\)/, '(uma)').replace(/\(dois\)/, '(duas)')} opções de hotel` : ''));
         }
+        if (o.servicos?.length) {
+            const lst = this._listaServicosTxt(o);
+            partes.push(lst ? `serviços de ${lst}` : 'serviços adicionais');
+        }
         if (!partes.length) return '';
-        return `Em atendimento à sua solicitação, segue proposta contemplando ${partes.join(' e ')}, conforme detalhado abaixo.` +
-            (o.aereos.length && o.hoteis.length ? ' Os valores de passagem aérea e de hospedagem são apresentados separadamente.' : '');
+        const juntar = p => p.length > 1 ? `${p.slice(0, -1).join(', ')} e ${p[p.length - 1]}` : p[0];
+        const itens = [o.aereos.length && 'passagem aérea', o.hoteis.length && 'hospedagem', o.servicos?.length && 'serviços'].filter(Boolean);
+        return `Em atendimento à sua solicitação, segue proposta contemplando ${juntar(partes)}, conforme detalhado abaixo.` +
+            (itens.length > 1 ? ` Os valores de ${juntar(itens)} são apresentados separadamente.` : '');
     },
 
     _tituloAereo(i) {
@@ -1705,24 +1808,51 @@ const OrcamentosModule = {
             paragrafo(nota, { size: 7.5, cor: C.cinza, depois: 4 });
         }
 
+        // ── Serviços adicionais (coffee break, almoço, auditório, audiovisual…) ──
+        const sv = this._totalServicos(o);
+        if (o.servicos.length) {
+            faixaSecao((o.tituloServicos || '').trim() || this._tituloServicos(o), 40);
+            const temData = o.servicos.some(s => s.data);
+            const temDias = o.servicos.some(s => (+s.dias || 1) > 1);
+            const cols = [{ w: 0 }, temData && { w: 22, align: 'center' }, { w: 30, align: 'center' },
+                temDias && { w: 14, align: 'center' }, { w: 30, align: 'right' }, { w: 32, align: 'right' }].filter(Boolean);
+            cols[0].w = CW - cols.slice(1).reduce((t, c) => t + c.w, 0);
+            const cab = ['Item', temData && 'Data', 'Quantidade', temDias && 'Dias', 'Valor unitário', 'Total'].filter(x => x !== false);
+            tabela(cols, [
+                { header: true, cells: cab },
+                ...o.servicos.map(s => {
+                    const q = +s.qtd || 0, un = (s.unidade || '').trim();
+                    const qtdTxt = un ? `${q} ${q === 1 ? un : un.replace(/(ão)$/, 'ões').replace(/([^s])$/, '$1s')}` : String(q);
+                    const item = [(s.descricao || '').trim() || 'Serviço', (s.detalhe || '').trim()].filter(Boolean).join('\n');
+                    return { cells: [item, temData && (this._fmtData(s.data) || '—'), qtdTxt, temDias && String(+s.dias || 1),
+                        moeda(+s.valorUnit || 0), moeda(this._totalServico(s))].filter(x => x !== false) };
+                }),
+                { cells: [...cab.slice(0, -1).map((_, k) => k === 0 ? 'VALOR TOTAL DOS SERVIÇOS' : ''), moeda(sv)],
+                  bold: true, cor: C.primaria, fill: C.fundoTotal, linhaTopo: C.primaria },
+            ], { size: 8.5 });
+            y += 5;
+        }
+
         // ── Valor total da cotação ──
         const combos = this._combinacoesAereo(o);
-        const temTotal = o.mostrarTotal !== false && (combos.length + o.hoteis.length) > 0
-            && (o.aereos.length + o.hoteis.length) > 1;   // com um único item o total é o próprio item
+        const nItens = o.aereos.length + o.hoteis.length + (o.servicos.length ? 1 : 0);
+        const temTotal = o.mostrarTotal !== false && (combos.length + o.hoteis.length + o.servicos.length) > 0
+            && nItens > 1;   // com um único item o total é o próprio item
         if (temTotal) {
             garantir(40);
             y += 2;
             subtitulo('VALOR TOTAL DA COTAÇÃO', 14);
             y += 1;
             const corTot = { bold: true, cor: C.primaria };
+            const maisSv = o.servicos.length ? ` + serviços (${moeda(sv)})` : '';
             if (combos.length && o.hoteis.length && combos.length <= 3) {
                 const wPrim = combos.length === 1 ? 110 : combos.length === 2 ? 90 : 72;
                 const wCol = (CW - wPrim) / combos.length;
                 tabela([{ w: wPrim }, ...combos.map(() => ({ w: wCol, align: 'right' }))], [
-                    { header: true, cells: ['Composição (aéreo + hospedagem)',
+                    { header: true, cells: [`Composição (aéreo + hospedagem${o.servicos.length ? ' + serviços' : ''})`,
                         ...combos.map(c => `${c.rotulo === 'Aéreo' ? 'Aéreo' : 'Aéreo com ' + c.rotulo}\n${moeda(c.total)}`)] },
                     ...o.hoteis.map((h, k) => ({
-                        cells: [`${(h.nome || '').trim() || this._tituloHotel(k)} – ${moeda(h.valorTotal)}`, ...combos.map(c => moeda(c.total + (+h.valorTotal || 0)))],
+                        cells: [`${(h.nome || '').trim() || this._tituloHotel(k)} – ${moeda(h.valorTotal)}${maisSv}`, ...combos.map(c => moeda(c.total + (+h.valorTotal || 0) + sv))],
                         fills: [null, ...combos.map(() => C.fundoTotal)],
                         boldCells: [false, ...combos.map(() => true)],
                         cores: [C.texto, ...combos.map(() => C.primaria)],
@@ -1732,11 +1862,11 @@ const OrcamentosModule = {
                 const linhas = [];
                 if (combos.length && o.hoteis.length) {
                     o.hoteis.forEach((h, k) => combos.forEach(c => linhas.push(
-                        [`${(h.nome || '').trim() || this._tituloHotel(k)} (${moeda(h.valorTotal)}) + ${c.rotulo === 'Aéreo' ? 'aéreo' : 'aéreo com ' + c.rotulo} (${moeda(c.total)})`, c.total + (+h.valorTotal || 0)])));
+                        [`${(h.nome || '').trim() || this._tituloHotel(k)} (${moeda(h.valorTotal)}) + ${c.rotulo === 'Aéreo' ? 'aéreo' : 'aéreo com ' + c.rotulo} (${moeda(c.total)})${maisSv}`, c.total + (+h.valorTotal || 0) + sv])));
                 } else if (combos.length) {
-                    combos.forEach(c => linhas.push([c.rotulo === 'Aéreo' ? 'Passagens aéreas' : 'Aéreo com ' + c.rotulo, c.total]));
+                    combos.forEach(c => linhas.push([`${c.rotulo === 'Aéreo' ? 'Passagens aéreas' : 'Aéreo com ' + c.rotulo}${o.servicos.length ? ` (${moeda(c.total)})${maisSv}` : ''}`, c.total + sv]));
                 } else {
-                    o.hoteis.forEach((h, k) => linhas.push([this._tituloHotel(k), +h.valorTotal || 0]));
+                    o.hoteis.forEach((h, k) => linhas.push([`${this._tituloHotel(k)}${o.servicos.length ? ` (${moeda(h.valorTotal)})${maisSv}` : ''}`, (+h.valorTotal || 0) + sv]));
                 }
                 tabela([{ w: 135 }, { w: 45, align: 'right' }], [
                     { header: true, cells: ['Composição', 'Valor total'] },
