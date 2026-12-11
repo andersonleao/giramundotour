@@ -1161,7 +1161,7 @@ const TicketsModule = {
                 }
             }
             // Filtrar palavras que são cidades/aeroportos
-            const ignorar = ['REC', 'GIG', 'CGH', 'GRU', 'FLN', 'SSA', 'BSB', 'FOR', 'POA', 'CWB', 'NAT', 'SDU', 'VCP', 'BEL', 'MAO', 'RIO', 'JANEIRO', 'RECIFE', 'PAULO', 'GALEAO', 'DIRETO', 'PARADA', 'SEM', 'VOO'];
+            const ignorar = ['REC', 'GIG', 'CGH', 'GRU', 'FLN', 'SSA', 'BSB', 'FOR', 'POA', 'CWB', 'NAT', 'SDU', 'VCP', 'BEL', 'MAO', 'NVT', 'NAVEGANTES', 'RIO', 'JANEIRO', 'RECIFE', 'PAULO', 'GALEAO', 'DIRETO', 'PARADA', 'SEM', 'VOO'];
             nomePartes = nomePartes.filter(p => !ignorar.includes(p) && p.length >= 2);
             if (nomePartes.length >= 2) {
                 dados.passageiro = this._formatarNome(nomePartes.join(' '));
@@ -1405,7 +1405,7 @@ const TicketsModule = {
         const codigosConhecidos = [
             'GRU', 'CGH', 'GIG', 'SDU', 'BSB', 'CNF', 'SSA', 'REC', 'FOR', 'POA',
             'CWB', 'VCP', 'BEL', 'MAO', 'FLN', 'NAT', 'MCZ', 'AJU', 'SLZ', 'THE',
-            'CGB', 'GYN', 'VIX', 'JPA', 'PMW', 'BPS', 'ILZ', 'FEN', 'SJP',
+            'CGB', 'GYN', 'VIX', 'JPA', 'PMW', 'BPS', 'ILZ', 'FEN', 'SJP', 'NVT',
             'MIA', 'JFK', 'EWR', 'LAX', 'ORD', 'LHR', 'CDG', 'FCO', 'MAD', 'LIS',
             'BOG', 'SCL', 'EZE', 'PTY', 'MEX', 'CUN', 'DXB', 'SIN', 'NRT', 'HND',
             'ICN', 'HKG', 'PEK'
@@ -1435,7 +1435,7 @@ const TicketsModule = {
                 'confins': 'CNF', 'salvador': 'SSA', 'recife': 'REC', 'guararapes': 'REC',
                 'fortaleza': 'FOR', 'porto alegre': 'POA', 'curitiba': 'CWB',
                 'florian[oó]polis': 'FLN', 'herc[ií]lio': 'FLN', 'natal': 'NAT', 'macei[oó]': 'MCZ',
-                'bel[eé]m': 'BEL', 'manaus': 'MAO'
+                'bel[eé]m': 'BEL', 'manaus': 'MAO', 'navegantes': 'NVT'
             };
             // Buscar a partir do primeiro voo LA no texto, ordenar por posição
             const itinerarioStart = flat.search(/Itiner[aá]rio|LA\d{3,4}/i);
@@ -1905,7 +1905,8 @@ const TicketsModule = {
                 'campinas': 'VCP', 'goi[aâ]nia': 'GYN',
                 'vit[oó]ria': 'VIX', 'jo[aã]o pessoa': 'JPA',
                 'aracaju': 'AJU', 's[aã]o lu[ií]s': 'SLZ',
-                'teresina': 'THE', 'cuiab[aá]': 'CGB'
+                'teresina': 'THE', 'cuiab[aá]': 'CGB',
+                'navegantes': 'NVT'
             };
 
             // Find all LA flight rows: "LA3651" followed by dates DD/MM/YY and times

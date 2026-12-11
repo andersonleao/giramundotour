@@ -280,7 +280,7 @@ const OrcamentosModule = {
         o.subtitulo   = d.subtitulo ?? '';
         o.aereos = (Array.isArray(o.aereos) ? o.aereos : []).map(a => ({ ...this._novoAereo(true), ...a,
             voos: Array.isArray(a.voos) ? a.voos : [], regras: Array.isArray(a.regras) ? a.regras : [] }));
-        o.hoteis = (Array.isArray(o.hoteis) ? o.hoteis : []).map(h => ({ ...this._novoHotel(true), ...h }));
+        o.hoteis = (Array.isArray(o.hoteis) ? o.hoteis : []).map(h => ({ ...this._novoHotel(true), ...h, aptos: this._novosAptos(h.aptos) }));
         return o;
     },
 
@@ -321,8 +321,44 @@ const OrcamentosModule = {
             cancelDestaque: ant?.cancelDestaque || false,
             observacao: '',
             valorTotal: 0,
+            aptos: this._novosAptos(ant?.aptos),
             titulo: '', subtitulo: '',
         };
+    },
+
+    // Diárias por tipo de apartamento (valor da diária informado pelo usuário; qtd opcional)
+    TIPOS_APTO: [['single', 'Single', 1], ['duplo', 'Duplo', 2], ['triplo', 'Triplo', 3], ['quadruplo', 'Quádruplo', 4]],
+
+    _novosAptos(base) {
+        const r = {};
+        this.TIPOS_APTO.forEach(([k]) => {
+            const b = (base && base[k]) || {};
+            r[k] = { diaria: +b.diaria || 0, qtd: +b.qtd || 0 };
+        });
+        return r;
+    },
+
+    // Tipos com diária informada → [{ tipo, rotulo, cap, diaria, qtd, subtotal }]
+    _aptosInformados(h) {
+        const n = this._noites(h);
+        return this.TIPOS_APTO
+            .map(([k, rotulo, cap]) => ({ tipo: k, rotulo, cap, diaria: +h.aptos?.[k]?.diaria || 0, qtd: +h.aptos?.[k]?.qtd || 0 }))
+            .filter(a => a.diaria > 0)
+            .map(a => ({ ...a, subtotal: this._r2(a.diaria * a.qtd * n) }));
+    },
+
+    // Há quantidades informadas → total/quartos/hóspedes vêm das diárias por tipo
+    _aptosCalculam(h) {
+        return this._aptosInformados(h).some(a => a.qtd > 0);
+    },
+
+    _aplicarAptos(h) {
+        if (!this._aptosCalculam(h)) return false;
+        const ap = this._aptosInformados(h);
+        h.valorTotal = this._r2(ap.reduce((s, a) => s + a.subtotal, 0));
+        h.quartos    = ap.reduce((s, a) => s + a.qtd, 0);
+        h.hospedes   = ap.reduce((s, a) => s + a.qtd * a.cap, 0);
+        return true;
     },
 
     // ══════════════════════════════════════════════════════════════════
@@ -640,6 +676,28 @@ const OrcamentosModule = {
             </button>`;
     },
 
+    _htmlAptos(h, i) {
+        const p = `hoteis.${i}.aptos`;
+        const linhas = this.TIPOS_APTO.map(([k, rotulo, cap]) => `
+            <tr>
+                <td class="align-middle fw-semibold">${rotulo} <span class="text-muted fw-normal">(${this._plural(cap, 'pessoa')})</span></td>
+                <td>${this._campo(`${p}.${k}.diaria`, '', { tipo: 'moeda', col: '' })}</td>
+                <td style="width:110px">${this._campo(`${p}.${k}.qtd`, '', { tipo: 'num', col: '' })}</td>
+                <td class="align-middle text-end" id="orcAptSub_${i}_${k}">—</td>
+            </tr>`).join('');
+        return `
+            <div class="border rounded p-2 bg-light">
+                <div class="small fw-semibold mb-1"><i class="bi bi-door-open me-1"></i>Diárias por tipo de apartamento</div>
+                <table class="table table-sm table-borderless mb-1 small bg-transparent">
+                    <thead><tr class="text-muted"><th>Tipo</th><th>Valor da diária</th><th>Qtd. aptos</th><th class="text-end">Subtotal</th></tr></thead>
+                    <tbody>${linhas}</tbody>
+                </table>
+                <div class="form-text mt-0">Informe a diária de cada tipo de apartamento cotado. Com a quantidade de aptos preenchida,
+                    o valor total, os quartos e os hóspedes são calculados automaticamente (diária × aptos × noites).
+                    Sem quantidade, o PDF mostra apenas a tabela de diárias por tipo.</div>
+            </div>`;
+    },
+
     _htmlHotel(h, i) {
         const p = `hoteis.${i}`;
         return `
@@ -667,6 +725,7 @@ const OrcamentosModule = {
                         ${this._campo(`${p}.acomodacao`, 'Acomodação', { col: 'col-md-6', attrs: 'placeholder="1 quarto single + 1 quarto duplo (twin ou casal) – Suítes"' })}
                         ${this._campo(`${p}.cafe`, 'Café da manhã', { col: 'col-md-3', attrs: 'list="orcDlCafe"' })}
                         ${this._campo(`${p}.valorTotal`, 'Valor total da hospedagem', { tipo: 'moeda', col: 'col-md-3' })}
+                        <div class="col-12">${this._htmlAptos(h, i)}</div>
                         ${this._campo(`${p}.cancelamento`, 'Cancelamento', { col: 'col-md-8', attrs: 'list="orcDlCancel"' })}
                         ${this._campo(`${p}.cancelDestaque`, 'Destacar em vermelho (não reembolsável)', { tipo: 'checkbox', col: 'col-md-4' })}
                         ${this._campo(`${p}.observacao`, 'Observações (opcional)', { col: 'col-12' })}
@@ -973,6 +1032,8 @@ const OrcamentosModule = {
     dupHotel(i) {
         const h = JSON.parse(JSON.stringify(this._orc.hoteis[i]));
         h.nome = ''; h.valorTotal = 0; h.titulo = ''; h.subtitulo = '';
+        h.aptos = this._novosAptos(h.aptos);
+        Object.values(h.aptos).forEach(a => { a.diaria = 0; });   // mantém as quantidades
         this._orc.hoteis.splice(i + 1, 0, h);
         this._renderEditor();
     },
@@ -994,6 +1055,20 @@ const OrcamentosModule = {
 
         // Trocar por passageiro ↔ total muda os rótulos dos campos de valor
         if (/^aereos\.\d+\.modoValor$/.test(path)) { this._renderEditor(); return; }
+
+        // Diárias por tipo / datas mudam → recalcula total, quartos e hóspedes do hotel
+        const mHot = path.match(/^hoteis\.(\d+)\.(aptos\.|checkin$|checkout$)/);
+        if (mHot) {
+            const hi = +mHot[1], h = this._orc.hoteis[hi];
+            if (this._aplicarAptos(h)) {
+                const vt = document.getElementById(`orc_hoteis_${hi}_valorTotal`);
+                if (vt) vt.value = this._fmtInput(h.valorTotal);
+                ['quartos', 'hospedes'].forEach(c => {
+                    const el = document.getElementById(`orc_hoteis_${hi}_${c}`);
+                    if (el) el.value = h[c];
+                });
+            }
+        }
 
         // Nº do voo "LA 3565" com cia vazia → preenche a companhia
         const mVoo = path.match(/^aereos\.(\d+)\.voos\.(\d+)\.voo$/);
@@ -1041,6 +1116,16 @@ const OrcamentosModule = {
             const n = this._noites(h);
             setHTML(`orcHotTot_${i}`, this._fmtMoeda(h.valorTotal));
             setHTML(`orcHotNoites_${i}`, n || '—');
+            const calcula = this._aptosCalculam(h);
+            this.TIPOS_APTO.forEach(([k]) => {
+                const a = h.aptos?.[k] || {};
+                const sub = this._r2((+a.diaria || 0) * (+a.qtd || 0) * n);
+                setHTML(`orcAptSub_${i}_${k}`, +a.diaria && +a.qtd && n ? this._fmtMoeda(sub) : '—');
+            });
+            ['valorTotal', 'quartos', 'hospedes'].forEach(c => {
+                const el = document.getElementById(`orc_hoteis_${i}_${c}`);
+                if (el) { el.readOnly = calcula; el.title = calcula ? 'Calculado pelas diárias por tipo de apartamento' : ''; }
+            });
             setHTML(`orcHotCalc_${i}`, n && h.quartos
                 ? `Diária média por quarto: <b>${this._fmtMoeda(this._diariaMedia(h))}</b> (total ÷ ${h.quartos} quarto(s) × ${n} noite(s))` : '');
         });
@@ -1629,6 +1714,26 @@ const OrcamentosModule = {
                 listaRotulo(itens, { x: MG });
                 y -= 1;
                 const dd = s => String(s || 0).padStart(2, '0');
+                // Diárias por tipo de apartamento
+                const aptos = this._aptosInformados(h);
+                if (aptos.length) {
+                    if (aptos.some(a => a.qtd > 0)) {
+                        tabela([{ w: 60 }, { w: 35, align: 'right' }, { w: 25, align: 'center' }, { w: 25, align: 'center' }, { w: 35, align: 'right' }], [
+                            { header: true, cells: ['Tipo de apartamento', 'Valor da diária', 'Aptos', 'Diárias', 'Subtotal'] },
+                            ...aptos.filter(a => a.qtd > 0).map(a => ({
+                                cells: [`Apartamento ${a.rotulo.toLowerCase()} (${this._plural(a.cap, 'pessoa')})`, moeda(a.diaria), dd(a.qtd), dd(n), moeda(a.subtotal)] })),
+                        ]);
+                    } else {
+                        tabela([{ w: 80 }, { w: 50, align: 'right' }, { w: 50, align: 'right' }], [
+                            { header: true, cells: ['Tipo de apartamento', 'Valor da diária', n ? `Total (${this._plural(n, 'noite')})` : 'Total do período'] },
+                            ...aptos.map(a => ({
+                                cells: [`Apartamento ${a.rotulo.toLowerCase()} (${this._plural(a.cap, 'pessoa')})`, moeda(a.diaria), n ? moeda(this._r2(a.diaria * n)) : '—'] })),
+                        ]);
+                    }
+                    y += 2;
+                    // Só tabela de diárias (sem total cotado) → não mostra a tabela de diária média
+                    if (!(+h.valorTotal > 0)) { y += 3; return; }
+                }
                 tabela([{ w: 45, align: 'center' }, { w: 45, align: 'center' }, { w: 45, align: 'center' }, { w: 45, align: 'center' }], [
                     { header: true, cells: ['Diária média por quarto*', 'Quartos', 'Diárias', 'Valor total da hospedagem'] },
                     { cells: [moeda(this._diariaMedia(h)), dd(h.quartos), dd(n), moeda(h.valorTotal)], fill: C.fundoTotal,
