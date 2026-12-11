@@ -344,7 +344,7 @@ const OrcamentosModule = {
             ? (this._orc?.servicos || []).find(s => s.unidade === 'pessoa')?.qtd || this._maxPax(this._orc) || 1
             : 1;
         return {
-            descricao: p.descricao, detalhe: '', data: ant?.data || '',
+            descricao: p.descricao, detalhe: '',
             qtd: tipo ? pessoas : 1, unidade: p.unidade, dias: ant?.dias || 1, valorUnit: 0,
         };
     },
@@ -681,39 +681,44 @@ const OrcamentosModule = {
         const botoes = Object.entries(this.SERVICOS_PADRAO).map(([k, p]) => `
             <button class="btn btn-outline-primary btn-sm" onclick="OrcamentosModule.addServico('${k}')">
                 <i class="bi ${p.icone} me-1"></i>${p.descricao || 'Outro item'}</button>`).join('');
-        const linhas = o.servicos.map((s, i) => {
+        // Quantidade/dias: campo de texto numérico (aceita vírgula e decimais; não some no layout estreito)
+        const numero = (path, label, col) => {
+            const id = 'orc_' + path.replace(/\./g, '_');
+            const v = this._get(path);
+            return `<div class="${col}"><label class="form-label small fw-semibold mb-1" for="${id}">${label}</label>
+                <input type="text" inputmode="decimal" class="form-control form-control-sm text-end" id="${id}"
+                       data-path="${path}" data-tipo="qtd" value="${this._esc(String(v ?? '').replace('.', ','))}"></div>`;
+        };
+        const itens = o.servicos.map((s, i) => {
             const p = `servicos.${i}`;
             return `
-            <tr>
-                <td>${this._campo(`${p}.descricao`, '', { col: '', attrs: 'placeholder="Ex.: Coffee break"' })}
-                    ${this._campo(`${p}.detalhe`, '', { col: 'mt-1', attrs: 'placeholder="Detalhes (opcional): cardápio, capacidade, equipamentos…"' })}</td>
-                <td style="width:140px">${this._campo(`${p}.data`, '', { tipo: 'date', col: '' })}</td>
-                <td style="width:80px">${this._campo(`${p}.qtd`, '', { tipo: 'num', col: '' })}</td>
-                <td style="width:105px">${this._campo(`${p}.unidade`, '', { col: '', attrs: 'list="orcDlUnidade"' })}</td>
-                <td style="width:75px">${this._campo(`${p}.dias`, '', { tipo: 'num', col: '' })}</td>
-                <td style="width:150px">${this._campo(`${p}.valorUnit`, '', { tipo: 'moeda', col: '' })}</td>
-                <td class="text-end align-middle fw-semibold text-nowrap" id="orcSrvTot_${i}">—</td>
-                <td class="align-middle"><button class="btn btn-outline-danger btn-sm" title="Remover item"
-                    onclick="OrcamentosModule.delServico(${i})"><i class="bi bi-trash"></i></button></td>
-            </tr>`;
+            <div class="card mb-2 border-info-subtle">
+                <div class="card-body py-2">
+                    <div class="row g-2 align-items-end">
+                        ${this._campo(`${p}.descricao`, 'Item', { col: 'col-md-4', attrs: 'placeholder="Ex.: Coffee break"' })}
+                        ${numero(`${p}.qtd`, 'Quantidade', 'col-4 col-md-2')}
+                        ${this._campo(`${p}.unidade`, 'Unidade', { col: 'col-4 col-md-2', attrs: 'list="orcDlUnidade"' })}
+                        ${numero(`${p}.dias`, 'Dias', 'col-4 col-md-1')}
+                        ${this._campo(`${p}.valorUnit`, 'Valor unitário', { tipo: 'moeda', col: 'col-md-3' })}
+                        ${this._campo(`${p}.detalhe`, '', { col: 'col-md-8', attrs: 'placeholder="Detalhes (opcional): cardápio, capacidade, equipamentos…"' })}
+                        <div class="col-8 col-md-3 text-end small">Total do item: <b class="text-primary" id="orcSrvTot_${i}">—</b></div>
+                        <div class="col-4 col-md-1 text-end">
+                            <button class="btn btn-outline-danger btn-sm" title="Remover item" onclick="OrcamentosModule.delServico(${i})"><i class="bi bi-trash"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
         }).join('');
         return `
             <div class="row g-2 mb-3">
                 ${this._campoAuto('tituloServicos', 'Título da seção', { col: 'col-md-8' })}
             </div>
             <div class="d-flex flex-wrap gap-2 mb-3">${botoes}</div>
-            ${o.servicos.length ? `
-            <div class="table-responsive">
-                <table class="table table-sm align-top small mb-2">
-                    <thead class="table-light"><tr>
-                        <th>Item</th><th>Data</th><th>Qtd.</th><th>Unidade</th><th>Dias</th><th>Valor unitário</th><th class="text-end">Total</th><th></th>
-                    </tr></thead>
-                    <tbody>${linhas}</tbody>
-                    <tfoot><tr><th colspan="6" class="text-end">Total dos serviços</th>
-                        <th class="text-end text-primary text-nowrap" id="orcSrvTotal">—</th><th></th></tr></tfoot>
-                </table>
-            </div>
-            <div class="form-text">Total do item = quantidade × dias × valor unitário. O total dos serviços é somado ao valor total da cotação.</div>`
+            ${o.servicos.length ? `${itens}
+            <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-2">
+                <div class="form-text m-0">Total do item = quantidade × dias × valor unitário. O total dos serviços é somado ao valor total da cotação.</div>
+                <div class="fw-semibold text-nowrap ms-3">Total dos serviços: <span class="text-primary" id="orcSrvTotal">—</span></div>
+            </div>`
             : '<div class="text-center text-muted py-4">Nenhum serviço. Use os botões acima para adicionar coffee break, almoço, auditório, audiovisual ou outro item.</div>'}`;
     },
 
@@ -1102,6 +1107,7 @@ const OrcamentosModule = {
         let val;
         if (el.dataset.tipo === 'bool')       val = el.checked;
         else if (el.dataset.tipo === 'num')   val = Math.max(0, parseInt(el.value, 10) || 0);
+        else if (el.dataset.tipo === 'qtd')   val = Math.max(0, parseFloat(String(el.value).replace(/\./g, '').replace(',', '.')) || 0);
         else if (el.dataset.tipo === 'moeda') { this._mascaraMoeda(el); val = this._parseMoeda(el.value); }
         else                                  val = el.value;
 
@@ -1812,19 +1818,19 @@ const OrcamentosModule = {
         const sv = this._totalServicos(o);
         if (o.servicos.length) {
             faixaSecao((o.tituloServicos || '').trim() || this._tituloServicos(o), 40);
-            const temData = o.servicos.some(s => s.data);
             const temDias = o.servicos.some(s => (+s.dias || 1) > 1);
-            const cols = [{ w: 0 }, temData && { w: 22, align: 'center' }, { w: 30, align: 'center' },
+            const cols = [{ w: 0 }, { w: 32, align: 'center' },
                 temDias && { w: 14, align: 'center' }, { w: 30, align: 'right' }, { w: 32, align: 'right' }].filter(Boolean);
             cols[0].w = CW - cols.slice(1).reduce((t, c) => t + c.w, 0);
-            const cab = ['Item', temData && 'Data', 'Quantidade', temDias && 'Dias', 'Valor unitário', 'Total'].filter(x => x !== false);
+            const cab = ['Item', 'Quantidade', temDias && 'Dias', 'Valor unitário', 'Total'].filter(x => x !== false);
+            const fmtN = v => String(this._r2(v)).replace('.', ',');
             tabela(cols, [
                 { header: true, cells: cab },
                 ...o.servicos.map(s => {
                     const q = +s.qtd || 0, un = (s.unidade || '').trim();
-                    const qtdTxt = un ? `${q} ${q === 1 ? un : un.replace(/(ão)$/, 'ões').replace(/([^s])$/, '$1s')}` : String(q);
+                    const qtdTxt = un ? `${fmtN(q)} ${q <= 1 ? un : un.replace(/(ão)$/, 'ões').replace(/([^s])$/, '$1s')}` : fmtN(q);
                     const item = [(s.descricao || '').trim() || 'Serviço', (s.detalhe || '').trim()].filter(Boolean).join('\n');
-                    return { cells: [item, temData && (this._fmtData(s.data) || '—'), qtdTxt, temDias && String(+s.dias || 1),
+                    return { cells: [item, qtdTxt, temDias && fmtN(+s.dias || 1),
                         moeda(+s.valorUnit || 0), moeda(this._totalServico(s))].filter(x => x !== false) };
                 }),
                 { cells: [...cab.slice(0, -1).map((_, k) => k === 0 ? 'VALOR TOTAL DOS SERVIÇOS' : ''), moeda(sv)],
